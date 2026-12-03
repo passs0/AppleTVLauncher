@@ -60,7 +60,7 @@ class AppleTvDreamService : DreamService() {
         }
 
         tvTime = TextView(this).apply {
-            typeface = typography.displaySemibold
+            typeface = typography.displayRoundedSemibold
             fontFeatureSettings = "tnum"
             textSize = 132f
             setTextColor(Color.parseColor("#EBFFFFFF"))

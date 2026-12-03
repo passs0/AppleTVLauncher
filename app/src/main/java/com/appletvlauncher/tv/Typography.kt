@@ -16,6 +16,7 @@ class Typography(context: Context) {
     val semibold: Typeface
     val displaySemibold: Typeface
     val displayBold: Typeface
+    val displayRoundedSemibold: Typeface
 
     init {
         val res = context.resources
@@ -47,6 +48,12 @@ class Typography(context: Context) {
         val sfDisplayBold = FontFamily.Builder(
             Font.Builder(res, R.font.sf_pro_display_bold)
                 .setWeight(FontStyle.FONT_WEIGHT_BOLD)
+                .build()
+        ).build()
+
+        val sfRoundedSemibold = FontFamily.Builder(
+            Font.Builder(res, R.font.sf_pro_rounded_semibold)
+                .setWeight(FontStyle.FONT_WEIGHT_SEMI_BOLD)
                 .build()
         ).build()
 
@@ -83,6 +90,11 @@ class Typography(context: Context) {
             .build()
 
         displayBold = Typeface.CustomFallbackBuilder(sfDisplayBold)
+            .addCustomFallback(pingFangSemibold)
+            .setSystemFallback("sans-serif")
+            .build()
+
+        displayRoundedSemibold = Typeface.CustomFallbackBuilder(sfRoundedSemibold)
             .addCustomFallback(pingFangSemibold)
             .setSystemFallback("sans-serif")
             .build()
