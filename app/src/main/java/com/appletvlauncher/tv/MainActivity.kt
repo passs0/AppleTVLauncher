@@ -341,24 +341,26 @@ class MainActivity : Activity() {
                 }
                 bmp.recycle()
                 val glowTop = Color.argb(
-                    58,
-                    (Color.red(bestColor) * 0.38f).toInt(),
-                    (Color.green(bestColor) * 0.38f).toInt(),
-                    (Color.blue(bestColor) * 0.38f).toInt()
+                    42,
+                    (Color.red(bestColor) * 0.28f).toInt(),
+                    (Color.green(bestColor) * 0.28f).toInt(),
+                    (Color.blue(bestColor) * 0.28f).toInt()
                 )
                 val glowMid = Color.argb(
-                    22,
-                    (Color.red(bestColor) * 0.22f).toInt(),
-                    (Color.green(bestColor) * 0.22f).toInt(),
-                    (Color.blue(bestColor) * 0.22f).toInt()
+                    16,
+                    (Color.red(bestColor) * 0.16f).toInt(),
+                    (Color.green(bestColor) * 0.16f).toInt(),
+                    (Color.blue(bestColor) * 0.16f).toInt()
                 )
                 runOnUiThread {
                     ambientBackdrop.alpha = 0f
-                    ambientBackdrop.background = GradientDrawable(
-                        GradientDrawable.Orientation.TOP_BOTTOM,
-                        intArrayOf(glowTop, glowMid, Color.TRANSPARENT)
-                    )
-                    ambientBackdrop.animate().alpha(0.45f).setDuration(260).start()
+                    ambientBackdrop.background = GradientDrawable().apply {
+                        gradientType = GradientDrawable.RADIAL_GRADIENT
+                        gradientRadius = 900f
+                        setGradientCenter(0.35f, 0.28f)
+                        colors = intArrayOf(glowTop, glowMid, Color.TRANSPARENT)
+                    }
+                    ambientBackdrop.animate().alpha(0.32f).setDuration(260).start()
                 }
             } catch (_: Exception) {
             }

@@ -1,59 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Base deep slate-charcoal canvas -->
+    <!-- Deep near-black tvOS canvas -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#090B10" />
+            <solid android:color="#05060A" />
         </shape>
     </item>
-    <!-- Soft slate-blue bokeh behind Continue Watching & Dock left -->
+    <!-- Soft indigo-blue bokeh behind Dock & upper grid -->
     <item>
         <shape android:shape="rectangle">
             <gradient
-                android:centerColor="#48253E63"
+                android:centerColor="#45203A63"
                 android:centerX="0.28"
-                android:centerY="0.34"
-                android:endColor="#00090B10"
-                android:gradientRadius="620dp"
-                android:startColor="#662E4E7A"
-                android:type="radial" />
-        </shape>
-    </item>
-    <!-- Soft warm amber-bronze bokeh behind Dock center-right -->
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:centerColor="#3D52331E"
-                android:centerX="0.62"
-                android:centerY="0.46"
-                android:endColor="#00090B10"
+                android:centerY="0.42"
+                android:endColor="#0005060A"
                 android:gradientRadius="560dp"
-                android:startColor="#556B4126"
+                android:startColor="#66294B80"
                 android:type="radial" />
         </shape>
     </item>
-    <!-- Subtle muted teal-indigo undertone lower-left -->
+    <!-- Soft warm amber-plum bokeh center-right -->
     <item>
         <shape android:shape="rectangle">
             <gradient
-                android:centerColor="#2E1B3A42"
-                android:centerX="0.42"
-                android:centerY="0.62"
-                android:endColor="#00090B10"
+                android:centerColor="#3B4D2D1C"
+                android:centerX="0.65"
+                android:centerY="0.48"
+                android:endColor="#0005060A"
                 android:gradientRadius="520dp"
-                android:startColor="#42224852"
+                android:startColor="#55663C24"
                 android:type="radial" />
         </shape>
     </item>
-    <!-- Soft dark edge vignette -->
+    <!-- Subtle teal-violet bokeh lower-center -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#301A3647"
+                android:centerX="0.44"
+                android:centerY="0.68"
+                android:endColor="#0005060A"
+                android:gradientRadius="480dp"
+                android:startColor="#4824485E"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Deep edge vignette keeping perimeter near-black -->
     <item>
         <shape android:shape="rectangle">
             <gradient
                 android:centerColor="#00000000"
                 android:centerX="0.5"
-                android:centerY="0.46"
-                android:endColor="#B5000000"
-                android:gradientRadius="740dp"
+                android:centerY="0.5"
+                android:endColor="#BF000000"
+                android:gradientRadius="700dp"
                 android:startColor="#00000000"
                 android:type="radial" />
         </shape>
