@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Base deep slate-charcoal canvas -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#090B10" />
+        </shape>
+    </item>
+    <!-- Soft slate-blue bokeh behind Continue Watching & Dock left -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#48253E63"
+                android:centerX="0.28"
+                android:centerY="0.34"
+                android:endColor="#00090B10"
+                android:gradientRadius="620dp"
+                android:startColor="#662E4E7A"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Soft warm amber-bronze bokeh behind Dock center-right -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#3D52331E"
+                android:centerX="0.62"
+                android:centerY="0.46"
+                android:endColor="#00090B10"
+                android:gradientRadius="560dp"
+                android:startColor="#556B4126"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Subtle muted teal-indigo undertone lower-left -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#2E1B3A42"
+                android:centerX="0.42"
+                android:centerY="0.62"
+                android:endColor="#00090B10"
+                android:gradientRadius="520dp"
+                android:startColor="#42224852"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Soft dark edge vignette -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#00000000"
+                android:centerX="0.5"
+                android:centerY="0.46"
+                android:endColor="#B5000000"
+                android:gradientRadius="740dp"
+                android:startColor="#00000000"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>
