@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Official dark monochrome glossy Apple Music TV tile backdrop (2.1:1 intrinsic size) -->
+    <item>
+        <shape android:shape="rectangle">
+            <size
+                android:width="320dp"
+                android:height="152dp" />
+            <gradient
+                android:angle="270"
+                android:centerColor="#1A1A1D"
+                android:centerY="0.4"
+                android:endColor="#060608"
+                android:startColor="#2C2C30" />
+        </shape>
+    </item>
+    <!-- Crisp white Apple Music beamed eighth-note glyph centered -->
+    <item
+        android:width="124dp"
+        android:height="124dp"
+        android:drawable="@drawable/ic_apple_music_note"
+        android:gravity="center" />
+</layer-list>
