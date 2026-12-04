@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.service.dreams.DreamService
 import android.view.Gravity
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import java.text.SimpleDateFormat
@@ -13,7 +12,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Minimal Apple-style clock screensaver: just the time on a pure black canvas with gentle anti-burn-in drift.
+ * Minimal Apple-style clock screensaver: just the centered time on a pure black canvas.
  */
 class AppleTvDreamService : DreamService() {
 
@@ -21,31 +20,11 @@ class AppleTvDreamService : DreamService() {
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     private lateinit var tvTime: TextView
-    private var driftIndex = 0
 
     private val tickRunnable = object : Runnable {
         override fun run() {
             tvTime.text = timeFmt.format(Date())
-            driftIndex = (driftIndex + 1) % 4
-            val dx = when (driftIndex) {
-                0 -> -40f
-                1 -> 40f
-                2 -> 24f
-                else -> -24f
-            }
-            val dy = when (driftIndex) {
-                0 -> -20f
-                1 -> 16f
-                2 -> -16f
-                else -> 20f
-            }
-            tvTime.animate()
-                .translationX(dx)
-                .translationY(dy)
-                .setDuration(4000)
-                .setInterpolator(AccelerateDecelerateInterpolator())
-                .start()
-            handler.postDelayed(this, 30_000L)
+            handler.postDelayed(this, 15_000L)
         }
     }
 
