@@ -490,14 +490,11 @@ class MainActivity : Activity() {
 
         val rows = inputs.map { (label, inputId) ->
             label to {
-                try {
-                    val uri = TvContract.buildChannelUriForPassthroughInput(inputId)
-                    startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    })
-                } catch (_: Exception) {
-                }
-                Unit
+                startActivity(
+                    Intent(this, TvInputActivity::class.java)
+                        .putExtra(TvInputActivity.EXTRA_INPUT_ID, inputId)
+                        .putExtra(TvInputActivity.EXTRA_INPUT_LABEL, label)
+                )
             }
         }
         showSidePane("訊號源", rows)

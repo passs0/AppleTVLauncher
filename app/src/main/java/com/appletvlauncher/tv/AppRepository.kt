@@ -99,16 +99,23 @@ class AppRepository(private val context: Context) {
         }
 
         // Also pull active/recent MediaSessions (e.g. Spotify, YouTube Music)
+        val playingResults = mutableListOf<ContinueItem>()
+        val pausedResults = mutableListOf<ContinueItem>()
         try {
             val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val listener = ComponentName(context, MediaListenerService::class.java)
             val controllers = msm?.getActiveSessions(listener).orEmpty()
             for (controller in controllers) {
                 val pkg = controller.packageName
-                if (pkg == context.packageName || results.any { it.packageName == pkg }) continue
+                if (pkg == context.packageName ||
+                    results.any { it.packageName == pkg } ||
+                    playingResults.any { it.packageName == pkg } ||
+                    pausedResults.any { it.packageName == pkg }
+                ) continue
                 val meta = controller.metadata ?: continue
                 val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE)
                     ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+                    ?: meta.description?.title?.toString()?.takeIf { it.isNotBlank() }
                     ?: continue
                 val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST)
                     ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
@@ -154,7 +161,8 @@ class AppRepository(private val context: Context) {
                     fallbackIcon = appMatch?.icon,
                     isSquareArt = isSquare
                 )
-                results.add(item)
+                val isActivelyPlaying = controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+                if (isActivelyPlaying) playingResults.add(item) else pausedResults.add(item)
                 cacheContinueItem(item, artBmp)
                 if (artBmp == null && localUriDrawable == null && fetchedPoster == null) {
                     fetchPosterInBackground(
@@ -164,18 +172,37 @@ class AppRepository(private val context: Context) {
                         isMusic = isMusic
                     )
                 }
-                if (results.size >= 6) break
+                if (playingResults.size + pausedResults.size >= 6) break
             }
         } catch (_: SecurityException) {
             // Notification listener not yet granted
         } catch (_: Exception) {
         }
 
-        // Fill remaining slots from cached MediaSessions (so YouTube doesn't vanish when closed)
+        results.addAll(playingResults)
+        val cached = loadCachedContinueItems(allApps)
+        fun syncedTs(item: ContinueItem): Long =
+            prefs.getLong("cached_cw_ts_${item.packageName}_${item.title.hashCode()}", 0L)
+                .takeIf { it > 0L } ?: prefs.getLong("cached_cw_ts_${item.packageName}", 0L)
+        // Prioritize recently synced items (e.g., Media playback) ahead of paused music sessions
+        val synced = cached.filter { syncedTs(it) > 0L }
+            .sortedByDescending { syncedTs(it) }
+        for (item in synced) {
+            if (results.size >= 6) break
+            if (results.none { it.packageName == item.packageName && it.title == item.title }) {
+                results.add(item)
+            }
+        }
+        for (item in pausedResults) {
+            if (results.size >= 6) break
+            if (results.none { it.packageName == item.packageName }) {
+                results.add(item)
+            }
+        }
         if (results.size < 6) {
-            for (cached in loadCachedContinueItems(allApps)) {
-                if (results.none { it.packageName == cached.packageName }) {
-                    results.add(cached)
+            for (item in cached) {
+                if (results.none { it.packageName == item.packageName && it.title == item.title }) {
+                    results.add(item)
                     if (results.size >= 6) break
                 }
             }
@@ -199,12 +226,66 @@ class AppRepository(private val context: Context) {
                 if (scaled !== artBmp) scaled.recycle()
             }
             val raw = prefs.getString("cached_cw_list", "") ?: ""
-            val entries = raw.split("\n").filter { it.isNotBlank() && !it.startsWith("${item.packageName}|") }.toMutableList()
-            val safeTitle = item.title.replace("|", " ").replace("\n", " ")
-            val safeSub = item.subtitle.replace("|", " ").replace("\n", " ")
+            val safeTitle = item.title.replace("|", " ").replace("\n", " ").trim()
+            val safeSub = item.subtitle.replace("|", " ").replace("\n", " ").trim()
+            val dedupPrefix = if (item.packageName == "com.appletvmedia.tv") "${item.packageName}|$safeTitle|" else "${item.packageName}|"
+            val entries = raw.split("\n").filter { it.isNotBlank() && !it.startsWith(dedupPrefix) }.toMutableList()
             entries.add(0, "${item.packageName}|$safeTitle|$safeSub|${item.isSquareArt}")
-            prefs.edit().putString("cached_cw_list", entries.take(6).joinToString("\n")).apply()
+            prefs.edit()
+                .putString("cached_cw_list", entries.take(6).joinToString("\n"))
+                .putLong("cached_cw_ts_${item.packageName}_${safeTitle.hashCode()}", System.currentTimeMillis())
+                .apply()
         } catch (_: Exception) {
+        }
+    }
+
+    fun recordSessionController(controller: android.media.session.MediaController) {
+        val pkg = controller.packageName ?: return
+        if (pkg == context.packageName) return
+        val meta = controller.metadata ?: return
+        val title = meta.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            ?: meta.description?.title?.toString()?.takeIf { it.isNotBlank() }
+            ?: return
+        val artist = meta.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+            ?: ""
+        val artBmp = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val artUri = meta.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_ART_URI)
+            ?: meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+        val appLabel = try {
+            val ai = context.packageManager.getApplicationInfo(pkg, 0)
+            context.packageManager.getApplicationLabel(ai).toString()
+        } catch (_: Exception) {
+            pkg
+        }
+        val sub = listOfNotNull(artist.takeIf { it.isNotEmpty() }, appLabel).joinToString(" · ")
+        val isMusic = artist.isNotEmpty() || pkg == "com.applemusicktv" ||
+            pkg.contains("music", ignoreCase = true) || pkg.contains("spotify", ignoreCase = true)
+        val item = ContinueItem(
+            title = title,
+            subtitle = sub,
+            packageName = pkg,
+            intentUri = null,
+            poster = null,
+            fallbackIcon = null,
+            isSquareArt = isMusic
+        )
+        cacheContinueItem(item, artBmp)
+        if (artBmp == null) {
+            val cacheKey = if (isMusic && artist.isNotEmpty()) "$title $artist" else title
+            if (loadFetchedPoster(cacheKey) == null) {
+                fetchPosterInBackground(
+                    cacheKey = cacheKey,
+                    query = if (isMusic && artist.isNotEmpty()) "$artist $title" else title,
+                    directUrl = artUri?.takeIf { it.startsWith("http") },
+                    isMusic = isMusic
+                )
+            }
         }
     }
 
@@ -223,10 +304,13 @@ class AppRepository(private val context: Context) {
             val artist = parts[2].substringBefore(" · ").takeIf { parts[2].contains(" · ") } ?: ""
             val cacheKey = if (isMusic && artist.isNotEmpty()) "${parts[1]} $artist" else parts[1]
             val fetched = loadFetchedPoster(cacheKey)
+            val directArt = prefs.getString("cached_cw_art_${pkg}_${parts[1].hashCode()}", null)
+                ?: prefs.getString("cached_cw_art_$pkg", null)
             if (fetched == null && !artFile.exists()) {
                 fetchPosterInBackground(
                     cacheKey = cacheKey,
                     query = if (isMusic && artist.isNotEmpty()) "$artist ${parts[1]}" else parts[1],
+                    directUrl = directArt,
                     isMusic = isMusic
                 )
             }
