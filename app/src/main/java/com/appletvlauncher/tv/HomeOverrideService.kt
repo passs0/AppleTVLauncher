@@ -41,15 +41,18 @@ class HomeOverrideService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val evType = event?.eventType ?: return
+        if (evType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            evType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) return
         val pkg = event.packageName?.toString() ?: return
-        val cls = event.className?.toString() ?: return
+        val cls = event.className?.toString().orEmpty()
 
         val action = when {
-            pkg == "com.google.android.apps.tv.launcherx" && cls.contains("HomeActivity") ->
-                MainActivity.ACTION_HOME
-            pkg == "com.google.android.apps.tv.launcherx" && cls.contains("Dashboard") ->
+            pkg == "com.google.android.apps.tv.launcherx" && cls.contains("Dashboard", ignoreCase = true) ->
                 MainActivity.ACTION_SETTINGS
+            pkg == "com.google.android.apps.tv.launcherx" ->
+                MainActivity.ACTION_HOME
             pkg == "com.smartdevice.dailyshortcut" ->
                 MainActivity.ACTION_INPUTS
             else -> return
