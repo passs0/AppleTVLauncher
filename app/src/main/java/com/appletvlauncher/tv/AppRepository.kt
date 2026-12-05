@@ -164,13 +164,9 @@ class AppRepository(private val context: Context) {
                 val isActivelyPlaying = controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
                 if (isActivelyPlaying) playingResults.add(item) else pausedResults.add(item)
                 cacheContinueItem(item, artBmp)
-                if (artBmp == null && localUriDrawable == null && fetchedPoster == null) {
-                    fetchPosterInBackground(
-                        cacheKey = cacheKey,
-                        query = if (isMusic && artist.isNotEmpty()) "$artist $title" else title,
-                        directUrl = artUri?.takeIf { it.startsWith("http") },
-                        isMusic = isMusic
-                    )
+                val directArt = artUri?.takeIf { it.startsWith("http") }
+                if (artBmp == null && localUriDrawable == null && fetchedPoster == null && directArt != null) {
+                    fetchPosterInBackground(cacheKey = cacheKey, directUrl = directArt)
                 }
                 if (playingResults.size + pausedResults.size >= 6) break
             }
@@ -276,15 +272,11 @@ class AppRepository(private val context: Context) {
             isSquareArt = isMusic
         )
         cacheContinueItem(item, artBmp)
-        if (artBmp == null) {
+        val directArt = artUri?.takeIf { it.startsWith("http") }
+        if (artBmp == null && directArt != null) {
             val cacheKey = if (isMusic && artist.isNotEmpty()) "$title $artist" else title
             if (loadFetchedPoster(cacheKey) == null) {
-                fetchPosterInBackground(
-                    cacheKey = cacheKey,
-                    query = if (isMusic && artist.isNotEmpty()) "$artist $title" else title,
-                    directUrl = artUri?.takeIf { it.startsWith("http") },
-                    isMusic = isMusic
-                )
+                fetchPosterInBackground(cacheKey = cacheKey, directUrl = directArt)
             }
         }
     }
@@ -306,13 +298,8 @@ class AppRepository(private val context: Context) {
             val fetched = loadFetchedPoster(cacheKey)
             val directArt = prefs.getString("cached_cw_art_${pkg}_${parts[1].hashCode()}", null)
                 ?: prefs.getString("cached_cw_art_$pkg", null)
-            if (fetched == null && !artFile.exists()) {
-                fetchPosterInBackground(
-                    cacheKey = cacheKey,
-                    query = if (isMusic && artist.isNotEmpty()) "$artist ${parts[1]}" else parts[1],
-                    directUrl = directArt,
-                    isMusic = isMusic
-                )
+            if (fetched == null && !artFile.exists() && directArt != null) {
+                fetchPosterInBackground(cacheKey = cacheKey, directUrl = directArt)
             }
             val artDrawable = fetched ?: if (artFile.exists()) {
                 decodeDownscaled(artFile.absolutePath)?.let { BitmapDrawable(context.resources, it) }
@@ -351,12 +338,8 @@ class AppRepository(private val context: Context) {
         return decodeDownscaled(f.absolutePath)?.let { BitmapDrawable(context.resources, it) }
     }
 
-    private fun fetchPosterInBackground(
-        cacheKey: String,
-        query: String = cacheKey,
-        directUrl: String? = null,
-        isMusic: Boolean = false
-    ) {
+    private fun fetchPosterInBackground(cacheKey: String, directUrl: String?) {
+        if (directUrl.isNullOrEmpty() || !directUrl.startsWith("http")) return
         val file = posterCacheFile(cacheKey)
         if (file.exists() && file.length() > 0L) return
         synchronized(inFlightFetches) {
@@ -364,68 +347,27 @@ class AppRepository(private val context: Context) {
         }
         Thread {
             try {
-                val urlStr = directUrl ?: if (isMusic) {
-                    queryItunesImage(query, "music")
-                } else {
-                    queryTvMazeImage(query) ?: queryItunesImage(query, "tvShow,movie")
-                }
-                if (urlStr != null) {
-                    val conn = java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection
-                    conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-                    conn.connectTimeout = 5000
-                    conn.readTimeout = 5000
-                    val bytes = conn.inputStream.use { it.readBytes() }
-                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    if (bmp != null) {
-                        val maxW = 480
-                        val scaled = if (bmp.width > maxW) {
-                            val h = (bmp.height * maxW) / bmp.width
-                            Bitmap.createScaledBitmap(bmp, maxW, h, true).also { bmp.recycle() }
-                        } else bmp
-                        file.outputStream().use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 85, out) }
-                        scaled.recycle()
-                        onPosterFetched?.invoke()
-                    }
+                val conn = java.net.URL(directUrl).openConnection() as java.net.HttpURLConnection
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                val bytes = conn.inputStream.use { it.readBytes() }
+                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bmp != null) {
+                    val maxW = 480
+                    val scaled = if (bmp.width > maxW) {
+                        val h = (bmp.height * maxW) / bmp.width
+                        Bitmap.createScaledBitmap(bmp, maxW, h, true).also { bmp.recycle() }
+                    } else bmp
+                    file.outputStream().use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 85, out) }
+                    scaled.recycle()
+                    onPosterFetched?.invoke()
                 }
             } catch (_: Exception) {
             } finally {
                 synchronized(inFlightFetches) { inFlightFetches.remove(cacheKey) }
             }
         }.start()
-    }
-
-    private fun queryTvMazeImage(title: String): String? {
-        return try {
-            val q = java.net.URLEncoder.encode(title, "UTF-8")
-            val conn = java.net.URL("https://api.tvmaze.com/singlesearch/shows?q=$q").openConnection() as java.net.HttpURLConnection
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            val json = conn.inputStream.bufferedReader().use { it.readText() }
-            val obj = org.json.JSONObject(json)
-            val img = obj.optJSONObject("image") ?: return null
-            img.optString("medium").takeIf { it.isNotEmpty() }
-                ?: img.optString("original").takeIf { it.isNotEmpty() }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun queryItunesImage(title: String, media: String = "tvShow,movie"): String? {
-        return try {
-            val q = java.net.URLEncoder.encode(title, "UTF-8")
-            val conn = java.net.URL("https://itunes.apple.com/search?term=$q&media=$media&limit=1").openConnection() as java.net.HttpURLConnection
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            val json = conn.inputStream.bufferedReader().use { it.readText() }
-            val arr = org.json.JSONObject(json).optJSONArray("results") ?: return null
-            if (arr.length() == 0) return null
-            val art = arr.getJSONObject(0).optString("artworkUrl100")
-            art.takeIf { it.isNotEmpty() }?.replace("100x100bb", "600x600bb")
-        } catch (_: Exception) {
-            null
-        }
     }
 
     private fun loadUriDrawable(uriStr: String?): Drawable? {
