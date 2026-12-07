@@ -55,7 +55,6 @@ class MainActivity : Activity() {
     private lateinit var rvHome: RecyclerView
     private lateinit var sidePaneOverlay: View
     private lateinit var sidePaneCard: FrameLayout
-    private lateinit var ivSidePaneBlur: ImageView
     private lateinit var tvSidePaneTitle: TextView
     private lateinit var rvSidePane: RecyclerView
 
@@ -63,7 +62,6 @@ class MainActivity : Activity() {
     private var pendingAction: String? = null
     private var cachedInputs: List<Pair<String, String>> = emptyList()
     private var lastAmbientKey: String? = null
-    private var blurBitmap: Bitmap? = null
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -86,7 +84,6 @@ class MainActivity : Activity() {
         ambientBackdrop = findViewById(R.id.ambientBackdrop)
         sidePaneOverlay = findViewById(R.id.sidePaneOverlay)
         sidePaneCard = findViewById(R.id.sidePaneCard)
-        ivSidePaneBlur = findViewById(R.id.ivSidePaneBlur)
         tvSidePaneTitle = findViewById(R.id.tvSidePaneTitle)
         rvSidePane = findViewById(R.id.rvSidePane)
 
@@ -189,7 +186,6 @@ class MainActivity : Activity() {
     }
 
     private fun showSidePane(title: String, rows: List<Pair<String, () -> Unit>>) {
-        captureBlurredPaneBackdrop()
         tvSidePaneTitle.text = title
         tvSidePaneTitle.textSize = if (repo.isLargeText()) 23f else 20f
         rvSidePane.adapter = SidePaneAdapter(rows)
@@ -219,74 +215,8 @@ class MainActivity : Activity() {
             .withEndAction {
                 sidePaneOverlay.visibility = View.GONE
                 sidePaneCard.visibility = View.GONE
-                ivSidePaneBlur.setImageDrawable(null)
-                blurBitmap?.recycle()
-                blurBitmap = null
             }
             .start()
-    }
-
-    private fun captureBlurredPaneBackdrop() {
-        val rw = rootContainer.width
-        val rh = rootContainer.height
-        if (rw <= 0 || rh <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val density = resources.displayMetrics.density
-        val paneLeft = (24f * density).toInt()
-        val paneTop = (24f * density).toInt()
-        val paneW = (300f * density).toInt()
-        val paneH = (rh - 48f * density).toInt().coerceAtLeast(1)
-
-        val loc = IntArray(2)
-        rootContainer.getLocationInWindow(loc)
-        val srcRect = Rect(
-            loc[0] + paneLeft,
-            loc[1] + paneTop,
-            loc[0] + paneLeft + paneW,
-            loc[1] + paneTop + paneH
-        )
-
-        val scale = 0.16f
-        val bw = (paneW * scale).toInt().coerceAtLeast(16)
-        val bh = (paneH * scale).toInt().coerceAtLeast(16)
-        val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-
-        try {
-            PixelCopy.request(window, srcRect, bmp, { result ->
-                if (result == PixelCopy.SUCCESS && sidePaneOverlay.visibility == View.VISIBLE) {
-                    Thread {
-                        val blurred = gaussianBlur(bmp, 22f)
-                        runOnUiThread {
-                            if (sidePaneOverlay.visibility == View.VISIBLE) {
-                                ivSidePaneBlur.setImageBitmap(blurred)
-                                blurBitmap?.recycle()
-                                blurBitmap = blurred
-                            } else {
-                                blurred.recycle()
-                            }
-                        }
-                    }.start()
-                } else {
-                    bmp.recycle()
-                }
-            }, clockHandler)
-        } catch (_: Exception) {
-            bmp.recycle()
-        }
-    }
-
-    private fun gaussianBlur(src: Bitmap, radius: Float): Bitmap {
-        return try {
-            val factor = (radius / 6f).coerceIn(2f, 4f)
-            val sw = (src.width / factor).toInt().coerceAtLeast(8)
-            val sh = (src.height / factor).toInt().coerceAtLeast(8)
-            val small = Bitmap.createScaledBitmap(src, sw, sh, true)
-            val outBmp = Bitmap.createScaledBitmap(small, src.width, src.height, true)
-            if (small !== outBmp) small.recycle()
-            src.recycle()
-            outBmp
-        } catch (_: Exception) {
-            src
-        }
     }
 
     /**
