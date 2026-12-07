@@ -370,6 +370,16 @@ class AppRepository(private val context: Context) {
         }.start()
     }
 
+    private fun downscaleDrawable(d: Drawable?, maxW: Int, maxH: Int): Drawable? {
+        if (d !is BitmapDrawable) return d
+        val bmp = d.bitmap ?: return d
+        if (bmp.width <= maxW && bmp.height <= maxH) return d
+        val ratio = minOf(maxW.toFloat() / bmp.width, maxH.toFloat() / bmp.height)
+        val w = (bmp.width * ratio).toInt().coerceAtLeast(1)
+        val h = (bmp.height * ratio).toInt().coerceAtLeast(1)
+        return BitmapDrawable(context.resources, Bitmap.createScaledBitmap(bmp, w, h, true))
+    }
+
     private fun loadUriDrawable(uriStr: String?): Drawable? {
         if (uriStr.isNullOrEmpty()) return null
         return try {
@@ -424,7 +434,7 @@ class AppRepository(private val context: Context) {
             }
             .map { info ->
                 val pkg = info.activityInfo.packageName
-                val banner = if (pkg == "com.applemusicktv") {
+                val rawBanner = if (pkg == "com.applemusicktv") {
                     context.getDrawable(R.drawable.banner_apple_music)
                 } else {
                     try {
@@ -433,11 +443,13 @@ class AppRepository(private val context: Context) {
                         null
                     }
                 }
-                val icon = try {
+                val banner = downscaleDrawable(rawBanner, 320, 180)
+                val rawIcon = try {
                     info.loadIcon(pm)
                 } catch (_: Exception) {
                     pm.defaultActivityIcon
                 }
+                val icon = downscaleDrawable(rawIcon, 96, 96) ?: rawIcon
                 AppItem(
                     packageName = pkg,
                     label = info.loadLabel(pm).toString(),

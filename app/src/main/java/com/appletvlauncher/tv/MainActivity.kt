@@ -19,10 +19,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.renderscript.Allocation
-import android.renderscript.Element
-import android.renderscript.RenderScript
-import android.renderscript.ScriptIntrinsicBlur
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.PixelCopy
@@ -278,22 +274,14 @@ class MainActivity : Activity() {
         }
     }
 
-    @Suppress("DEPRECATION")
     private fun gaussianBlur(src: Bitmap, radius: Float): Bitmap {
         return try {
-            val rs = RenderScript.create(this)
-            val input = Allocation.createFromBitmap(rs, src)
-            val output = Allocation.createTyped(rs, input.type)
-            val script = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs))
-            script.setRadius(radius.coerceIn(1f, 25f))
-            script.setInput(input)
-            script.forEach(output)
-            val outBmp = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
-            output.copyTo(outBmp)
-            input.destroy()
-            output.destroy()
-            script.destroy()
-            rs.destroy()
+            val factor = (radius / 6f).coerceIn(2f, 4f)
+            val sw = (src.width / factor).toInt().coerceAtLeast(8)
+            val sh = (src.height / factor).toInt().coerceAtLeast(8)
+            val small = Bitmap.createScaledBitmap(src, sw, sh, true)
+            val outBmp = Bitmap.createScaledBitmap(small, src.width, src.height, true)
+            if (small !== outBmp) small.recycle()
             src.recycle()
             outBmp
         } catch (_: Exception) {
