@@ -59,13 +59,12 @@ class AppRepository(private val context: Context) {
         val results = mutableListOf<ContinueItem>()
         try {
             val uri = Uri.parse("content://android.media.tv/watch_next_program")
-            val cursor = context.contentResolver.query(
-                uri,
-                arrayOf("title", "short_description", "package_name", "intent_uri", "poster_art_uri"),
-                null,
-                null,
-                null
-            )
+            val cols = arrayOf("title", "short_description", "package_name", "intent_uri", "poster_art_uri")
+            val cursor = try {
+                context.contentResolver.query(uri, cols, null, null, "last_engagement_time_utc_millis DESC")
+            } catch (_: Exception) {
+                context.contentResolver.query(uri, cols, null, null, null)
+            }
             cursor?.use { c ->
                 val idxTitle = c.getColumnIndex("title")
                 val idxDesc = c.getColumnIndex("short_description")
@@ -78,7 +77,14 @@ class AppRepository(private val context: Context) {
                     val pkg = if (idxPkg >= 0) c.getString(idxPkg) ?: "" else ""
                     val intentUri = if (idxIntent >= 0) c.getString(idxIntent) else null
                     val posterStr = if (idxPoster >= 0) c.getString(idxPoster) else null
-                    val poster = loadUriDrawable(posterStr)
+                    val cacheKey = "${pkg}_$title"
+                    val poster = when {
+                        posterStr.isNullOrEmpty() -> null
+                        posterStr.startsWith("http") -> loadFetchedPoster(cacheKey).also {
+                            if (it == null) fetchPosterInBackground(cacheKey, posterStr)
+                        }
+                        else -> loadUriDrawable(posterStr)
+                    }
                     val appMatch = allApps.firstOrNull { it.packageName == pkg }
                     if (title.isNotEmpty() && pkg.isNotEmpty()) {
                         results.add(
