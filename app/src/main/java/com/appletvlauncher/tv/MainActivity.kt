@@ -82,6 +82,16 @@ class MainActivity : Activity() {
 
         rootContainer = findViewById(R.id.rootContainer)
         ambientBackdrop = findViewById(R.id.ambientBackdrop)
+        ambientBackdrop.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        getDrawable(R.drawable.bg_tvos_blurred)?.let { bg ->
+            val bw = 480
+            val bh = 270
+            val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.RGB_565)
+            val canvas = android.graphics.Canvas(bmp)
+            bg.setBounds(0, 0, bw, bh)
+            bg.draw(canvas)
+            rootContainer.background = android.graphics.drawable.BitmapDrawable(resources, bmp)
+        }
         sidePaneOverlay = findViewById(R.id.sidePaneOverlay)
         sidePaneCard = findViewById(R.id.sidePaneCard)
         tvSidePaneTitle = findViewById(R.id.tvSidePaneTitle)
