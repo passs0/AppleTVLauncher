@@ -82,16 +82,6 @@ class MainActivity : Activity() {
 
         rootContainer = findViewById(R.id.rootContainer)
         ambientBackdrop = findViewById(R.id.ambientBackdrop)
-        ambientBackdrop.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        getDrawable(R.drawable.bg_tvos_blurred)?.let { bg ->
-            val bw = 480
-            val bh = 270
-            val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.RGB_565)
-            val canvas = android.graphics.Canvas(bmp)
-            bg.setBounds(0, 0, bw, bh)
-            bg.draw(canvas)
-            rootContainer.background = android.graphics.drawable.BitmapDrawable(resources, bmp)
-        }
         sidePaneOverlay = findViewById(R.id.sidePaneOverlay)
         sidePaneCard = findViewById(R.id.sidePaneCard)
         tvSidePaneTitle = findViewById(R.id.tvSidePaneTitle)
@@ -234,65 +224,7 @@ class MainActivity : Activity() {
      * for subtle tvOS 27 ambient color bleed behind the Dock and header.
      */
     private fun updateAmbientBackdrop(item: ContinueItem?) {
-        if (item == null) return
-        val key = "${item.packageName}:${item.title}"
-        if (key == lastAmbientKey) return
-        lastAmbientKey = key
-        val drawable: Drawable = item.poster ?: item.fallbackIcon ?: return
-        val existingBitmap = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
-
-        Thread {
-            try {
-                val bmp = if (existingBitmap != null && !existingBitmap.isRecycled) {
-                    Bitmap.createScaledBitmap(existingBitmap, 8, 8, false)
-                } else {
-                    val clone = drawable.constantState?.newDrawable()?.mutate() ?: return@Thread
-                    Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).also { b ->
-                        val c = Canvas(b)
-                        clone.setBounds(0, 0, 8, 8)
-                        clone.draw(c)
-                    }
-                }
-                var bestColor = Color.parseColor("#182B49")
-                var bestScore = -1f
-                val hsv = FloatArray(3)
-                for (y in 0 until 8) {
-                    for (x in 0 until 8) {
-                        val p = bmp.getPixel(x, y)
-                        Color.colorToHSV(p, hsv)
-                        val score = hsv[1] * 0.7f + hsv[2] * 0.3f
-                        if (hsv[2] > 0.18f && score > bestScore) {
-                            bestScore = score
-                            bestColor = p
-                        }
-                    }
-                }
-                bmp.recycle()
-                val glowTop = Color.argb(
-                    42,
-                    (Color.red(bestColor) * 0.28f).toInt(),
-                    (Color.green(bestColor) * 0.28f).toInt(),
-                    (Color.blue(bestColor) * 0.28f).toInt()
-                )
-                val glowMid = Color.argb(
-                    16,
-                    (Color.red(bestColor) * 0.16f).toInt(),
-                    (Color.green(bestColor) * 0.16f).toInt(),
-                    (Color.blue(bestColor) * 0.16f).toInt()
-                )
-                runOnUiThread {
-                    ambientBackdrop.alpha = 0f
-                    ambientBackdrop.background = GradientDrawable().apply {
-                        gradientType = GradientDrawable.RADIAL_GRADIENT
-                        gradientRadius = 900f
-                        setGradientCenter(0.35f, 0.28f)
-                        colors = intArrayOf(glowTop, glowMid, Color.TRANSPARENT)
-                    }
-                    ambientBackdrop.animate().alpha(0.32f).setDuration(260).start()
-                }
-            } catch (_: Exception) {
-            }
-        }.start()
+        // Pitch black background requested; skip ambient color bleed.
     }
 
     private inner class SidePaneAdapter(

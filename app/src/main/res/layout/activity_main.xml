@@ -3,14 +3,13 @@
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_tvos_blurred">
+    android:background="#FF000000">
 
-    <!-- Dynamic tvOS 27 content-reactive ambient color bleed -->
     <View
         android:id="@+id/ambientBackdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0.6" />
+        android:visibility="gone" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvHome"
