@@ -400,12 +400,21 @@ class MainActivity : Activity() {
         override fun getItemCount(): Int = rows.size
     }
 
+    private val reloadExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private fun reloadApps() {
-        val (topShelf, grid) = repo.loadApps(includeHidden = showHidden)
-        val continueList = repo.loadContinueWatching(topShelf + grid)
-        homeAdapter.submitUnified(continueList, topShelf, grid, clockFormat.format(Date()), getActiveUserLabel())
-        if (lastAmbientKey == null) {
-            updateAmbientBackdrop(continueList.firstOrNull())
+        reloadExecutor.execute {
+            val (topShelf, grid) = repo.loadApps(includeHidden = showHidden)
+            val continueList = repo.loadContinueWatching(topShelf + grid)
+            val timeStr = clockFormat.format(Date())
+            val userLabel = getActiveUserLabel()
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                homeAdapter.submitUnified(continueList, topShelf, grid, timeStr, userLabel)
+                if (lastAmbientKey == null) {
+                    updateAmbientBackdrop(continueList.firstOrNull())
+                }
+            }
         }
     }
 
