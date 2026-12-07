@@ -272,6 +272,10 @@ class AppCardAdapter(
                 cardContainer.elevation = 0f
                 cardContainer.translationZ = 0f
                 itemView.translationZ = 0f
+                itemView.outlineAmbientShadowColor = Color.TRANSPARENT
+                itemView.outlineSpotShadowColor = Color.TRANSPARENT
+                cardContainer.outlineAmbientShadowColor = Color.TRANSPARENT
+                cardContainer.outlineSpotShadowColor = Color.TRANSPARENT
                 itemView.setOnFocusChangeListener { v, hasFocus ->
                     v.animate().cancel()
                     focusBorder.animate().cancel()
@@ -280,10 +284,9 @@ class AppCardAdapter(
                         .scaleY(if (hasFocus) 1.08f else 1.0f)
                         .setDuration(110)
                         .setInterpolator(DecelerateInterpolator())
+                        .withLayer()
                         .start()
                     v.translationZ = if (hasFocus) 16f else 0f
-                    cardContainer.elevation = if (hasFocus) 40f else 0f
-                    cardContainer.translationZ = if (hasFocus) 12f else 0f
                     focusBorder.animate().alpha(if (hasFocus) 1f else 0f).setDuration(90).start()
                     if (hasFocus) onContinueFocused?.invoke(item)
                 }
@@ -377,6 +380,10 @@ class AppCardAdapter(
             itemView.translationZ = 0f
             cardContainer.elevation = 0f
             cardContainer.translationZ = 0f
+            itemView.outlineAmbientShadowColor = Color.TRANSPARENT
+            itemView.outlineSpotShadowColor = Color.TRANSPARENT
+            cardContainer.outlineAmbientShadowColor = Color.TRANSPARENT
+            cardContainer.outlineSpotShadowColor = Color.TRANSPARENT
             itemView.setOnFocusChangeListener { v, hasFocus ->
                 v.animate().cancel()
                 focusBorder.animate().cancel()
@@ -386,11 +393,10 @@ class AppCardAdapter(
                     .scaleY(targetScale)
                     .setDuration(110)
                     .setInterpolator(DecelerateInterpolator())
+                    .withLayer()
                     .start()
 
                 v.translationZ = if (hasFocus) 20f else 0f
-                cardContainer.elevation = if (hasFocus) 40f else 0f
-                cardContainer.translationZ = if (hasFocus) 14f else 0f
                 focusBorder.animate()
                     .alpha(if (hasFocus) 1f else 0f)
                     .setDuration(90)
