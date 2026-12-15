@@ -11,6 +11,7 @@ class ContinueSyncReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("title")?.takeIf { it.isNotEmpty() } ?: return
         val subtitle = intent.getStringExtra("subtitle") ?: ""
         val artUrl = intent.getStringExtra("artUrl") ?: ""
+        val intentUri = intent.getStringExtra("intentUri") ?: ""
 
         val prefs = context.getSharedPreferences("apple_tv_launcher_prefs", Context.MODE_PRIVATE)
         val safeTitle = title.replace("|", " ").replace("\n", " ").trim()
@@ -24,6 +25,9 @@ class ContinueSyncReceiver : BroadcastReceiver() {
             .putLong("cached_cw_ts_${pkg}_${safeTitle.hashCode()}", System.currentTimeMillis())
         if (artUrl.isNotEmpty()) {
             ed.putString("cached_cw_art_${pkg}_${safeTitle.hashCode()}", artUrl)
+        }
+        if (intentUri.isNotEmpty()) {
+            ed.putString("cached_cw_intent_${pkg}_${safeTitle.hashCode()}", intentUri)
         }
         ed.apply()
     }

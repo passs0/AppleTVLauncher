@@ -303,6 +303,14 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
             }
         }
+        item.sessionActivity?.let { pending ->
+            try {
+                pending.send()
+                repo.recordRecent(item.packageName)
+                return
+            } catch (_: Exception) {
+            }
+        }
         launchApp(item.packageName)
     }
 
@@ -406,6 +414,10 @@ class MainActivity : Activity() {
                 hiddenLabel to {
                     showHidden = !showHidden
                     reloadApps()
+                },
+                "重設預設 App 排序" to {
+                    repo.resetLayoutOrder()
+                    reloadApps()
                 }
             )
         )
@@ -426,6 +438,15 @@ class MainActivity : Activity() {
             })
             rows.add("向右移動" to {
                 repo.movePinned(item.packageName, 1)
+                reloadApps()
+            })
+        } else {
+            rows.add("向前移動 (Move Up/Left)" to {
+                repo.moveGrid(item.packageName, -1)
+                reloadApps()
+            })
+            rows.add("向後移動 (Move Down/Right)" to {
+                repo.moveGrid(item.packageName, 1)
                 reloadApps()
             })
         }

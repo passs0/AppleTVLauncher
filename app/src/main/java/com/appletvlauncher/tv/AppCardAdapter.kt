@@ -178,7 +178,6 @@ class AppCardAdapter(
 
         init {
             rvContinue.layoutManager = LinearLayoutManager(itemView.context, LinearLayoutManager.HORIZONTAL, false)
-            rvContinue.setHasFixedSize(true)
             rvContinue.setItemViewCacheSize(8)
             rvContinue.adapter = adapter
         }
@@ -305,7 +304,6 @@ class AppCardAdapter(
 
         init {
             rvTopShelf.layoutManager = LinearLayoutManager(itemView.context, LinearLayoutManager.HORIZONTAL, false)
-            rvTopShelf.setHasFixedSize(true)
             rvTopShelf.setItemViewCacheSize(6)
             rvTopShelf.adapter = shelfAdapter
         }

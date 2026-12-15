@@ -28,7 +28,8 @@ data class ContinueItem(
     val intentUri: String?,
     val poster: Drawable?,
     val fallbackIcon: Drawable?,
-    val isSquareArt: Boolean = false
+    val isSquareArt: Boolean = false,
+    val sessionActivity: android.app.PendingIntent? = null
 )
 
 /**
@@ -37,15 +38,17 @@ data class ContinueItem(
 class AppRepository(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("apple_tv_launcher_prefs", Context.MODE_PRIVATE)
+    private val sessionActivities = java.util.concurrent.ConcurrentHashMap<String, android.app.PendingIntent>()
 
     companion object {
         private const val KEY_PINNED = "pinned_packages_order"
+        private const val KEY_GRID_ORDER = "grid_packages_order"
         private const val KEY_HIDDEN = "hidden_packages"
         private const val KEY_RECENT = "recent_packages"
         private const val KEY_LOCKED = "locked_packages"
         private const val KEY_LARGE_TEXT = "large_text"
         private const val DEFAULT_PINNED =
-            "com.apple.atve.androidtv.appletv,com.netflix.ninja,com.google.android.youtube.tv,tw.com.gamer.android.animad,com.disney.disneyplus,com.spotify.tv.android"
+            "com.apple.atve.androidtv.appletv,com.netflix.ninja,com.google.android.youtube.tv,com.wbd.stream,tw.com.gamer.android.animad,com.disney.disneyplus"
     }
 
     fun recordRecent(packageName: String) {
@@ -155,17 +158,22 @@ class AppRepository(private val context: Context) {
                         isMusic || appMatch?.banner == null
                     }
                 }
+                val metaUri = meta.getString(MediaMetadata.METADATA_KEY_MEDIA_URI)
+                    ?.takeIf { it.isNotBlank() }
+                val resolvedIntentUri = resolveContinueIntentUri(pkg, title, metaUri)
+                val sessionAct = controller.sessionActivity?.also { sessionActivities[pkg] = it }
                 val item = ContinueItem(
                     title = title,
                     subtitle = sub,
                     packageName = pkg,
-                    intentUri = null,
+                    intentUri = resolvedIntentUri,
                     poster = artBmp?.let { BitmapDrawable(context.resources, it) }
                         ?: localUriDrawable
                         ?: fetchedPoster
                         ?: appMatch?.banner,
                     fallbackIcon = appMatch?.icon,
-                    isSquareArt = isSquare
+                    isSquareArt = isSquare,
+                    sessionActivity = sessionAct
                 )
                 val isActivelyPlaying = controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
                 if (isActivelyPlaying) playingResults.add(item) else pausedResults.add(item)
@@ -233,10 +241,13 @@ class AppRepository(private val context: Context) {
             val dedupPrefix = if (item.packageName == "com.appletvmedia.tv") "${item.packageName}|$safeTitle|" else "${item.packageName}|"
             val entries = raw.split("\n").filter { it.isNotBlank() && !it.startsWith(dedupPrefix) }.toMutableList()
             entries.add(0, "${item.packageName}|$safeTitle|$safeSub|${item.isSquareArt}")
-            prefs.edit()
+            val ed = prefs.edit()
                 .putString("cached_cw_list", entries.take(6).joinToString("\n"))
                 .putLong("cached_cw_ts_${item.packageName}_${safeTitle.hashCode()}", System.currentTimeMillis())
-                .apply()
+            if (!item.intentUri.isNullOrEmpty()) {
+                ed.putString("cached_cw_intent_${item.packageName}_${safeTitle.hashCode()}", item.intentUri)
+            }
+            ed.apply()
         } catch (_: Exception) {
         }
     }
@@ -268,14 +279,17 @@ class AppRepository(private val context: Context) {
         val sub = listOfNotNull(artist.takeIf { it.isNotEmpty() }, appLabel).joinToString(" · ")
         val isMusic = artist.isNotEmpty() || pkg == "com.applemusicktv" ||
             pkg.contains("music", ignoreCase = true) || pkg.contains("spotify", ignoreCase = true)
+        val metaUri = meta.getString(MediaMetadata.METADATA_KEY_MEDIA_URI)?.takeIf { it.isNotBlank() }
+        controller.sessionActivity?.let { sessionActivities[pkg] = it }
         val item = ContinueItem(
             title = title,
             subtitle = sub,
             packageName = pkg,
-            intentUri = null,
+            intentUri = resolveContinueIntentUri(pkg, title, metaUri),
             poster = null,
             fallbackIcon = null,
-            isSquareArt = isMusic
+            isSquareArt = isMusic,
+            sessionActivity = controller.sessionActivity
         )
         cacheContinueItem(item, artBmp)
         val directArt = artUri?.takeIf { it.startsWith("http") }
@@ -314,12 +328,43 @@ class AppRepository(private val context: Context) {
                 title = parts[1],
                 subtitle = parts[2],
                 packageName = pkg,
-                intentUri = null,
+                intentUri = resolveContinueIntentUri(pkg, parts[1]),
                 poster = artDrawable ?: appMatch.banner,
                 fallbackIcon = appMatch.icon,
-                isSquareArt = false
+                isSquareArt = false,
+                sessionActivity = sessionActivities[pkg]
             )
         }
+    }
+
+    private fun resolveContinueIntentUri(pkg: String, title: String, mediaUri: String? = null): String? {
+        val safeTitle = title.replace("|", " ").replace("\n", " ").trim()
+        val cleanTitle = safeTitle.substringBefore(" · ").trim().ifEmpty { safeTitle }
+        val direct = prefs.getString("cached_cw_intent_${pkg}_${safeTitle.hashCode()}", null)
+            ?.takeIf { it.isNotEmpty() }
+            ?: prefs.getString("cached_cw_intent_${pkg}_${cleanTitle.hashCode()}", null)
+                ?.takeIf { it.isNotEmpty() }
+        if (direct != null) return direct
+        if (!mediaUri.isNullOrBlank()) {
+            try {
+                val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(mediaUri)).setPackage(pkg)
+                if (context.packageManager.resolveActivity(viewIntent, 0) != null) {
+                    return viewIntent.toUri(Intent.URI_INTENT_SCHEME)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        if (pkg == "com.appletvmedia.tv" && cleanTitle.isNotEmpty()) {
+            val uri = Uri.Builder()
+                .scheme("appletvmedia")
+                .authority("continue")
+                .appendQueryParameter("title", cleanTitle)
+                .build()
+            return Intent(Intent.ACTION_VIEW, uri)
+                .setPackage(pkg)
+                .toUri(Intent.URI_INTENT_SCHEME)
+        }
+        return null
     }
 
     var onPosterFetched: (() -> Unit)? = null
@@ -436,7 +481,7 @@ class AppRepository(private val context: Context) {
         val allItems = resolved.values
             .filter { pkg ->
                 val p = pkg.activityInfo.packageName
-                (includeHidden || (!hidden.contains(p) && p != "com.smartdevice.livetv" && p != "com.smartdevice.dailyshortcut" && p != "com.android.tv.settings"))
+                (includeHidden || (!hidden.contains(p) && p != "com.smartdevice.livetv" && p != "com.smartdevice.dailyshortcut" && p != "com.android.tv.settings" && p != "com.mediatek.androidbox" && p != "com.smartdevice.duplebluetooth"))
             }
             .map { info ->
                 val pkg = info.activityInfo.packageName
@@ -467,9 +512,11 @@ class AppRepository(private val context: Context) {
 
         val itemByPkg = allItems.associateBy { it.packageName }
         val topShelf = pinnedOrder.mapNotNull { itemByPkg[it] }
+        val gridOrder = getGridOrder()
+        val gridRank = gridOrder.withIndex().associate { (i, pkg) -> pkg to i }
         val grid = allItems
             .filter { !pinnedOrder.contains(it.packageName) }
-            .sortedBy { it.label.lowercase() }
+            .sortedWith(compareBy<AppItem> { gridRank[it.packageName] ?: Int.MAX_VALUE }.thenBy { it.label.lowercase() })
 
         return Pair(topShelf, grid)
     }
@@ -498,6 +545,27 @@ class AppRepository(private val context: Context) {
         list.removeAt(idx)
         list.add(target, packageName)
         prefs.edit().putString(KEY_PINNED, list.joinToString(",")).apply()
+    }
+
+    fun getGridOrder(): MutableList<String> {
+        val raw = prefs.getString(KEY_GRID_ORDER, "") ?: ""
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+    }
+
+    fun moveGrid(packageName: String, delta: Int) {
+        val (_, currentGrid) = loadApps(includeHidden = true)
+        val list = currentGrid.map { it.packageName }.toMutableList()
+        val idx = list.indexOf(packageName)
+        if (idx == -1) return
+        val target = (idx + delta).coerceIn(0, list.size - 1)
+        if (target == idx) return
+        list.removeAt(idx)
+        list.add(target, packageName)
+        prefs.edit().putString(KEY_GRID_ORDER, list.joinToString(",")).apply()
+    }
+
+    fun resetLayoutOrder() {
+        prefs.edit().remove(KEY_PINNED).remove(KEY_GRID_ORDER).apply()
     }
 
     fun getHiddenPackages(): MutableSet<String> {
