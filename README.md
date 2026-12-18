@@ -18,9 +18,10 @@
 
 ## What it does
 
-- **tvOS-inspired home layout:** 3-app-block-wide Continue Watching row above a 6-column Liquid Glass Dock and 5:3 app grid with hover-only drop shadows.
+- **tvOS-inspired home layout:** Pitch-black canvas with a 3-app-block-wide Continue Watching row above a 6-column Liquid Glass Dock and 5:3 app grid.
+- **Home screen reordering:** Long-press any app tile to rearrange your Dock and grid directly with the TV remote.
 - **Live Continue Watching:** Pulls active media sessions and Android TV Watch Next channels with automatic artwork lookup.
-- **Liquid Glass side pane:** Press Menu (or remote Input/Settings when Accessibility override is enabled) for a Gaussian-blurred left-side control pane with input switching, user profile toggle, Dynamic Text sizing, and per-app lock.
+- **Translucent control pane:** Press Menu (or remote Input/Settings when Accessibility override is enabled) for a crisp translucent dark left-side control pane with input switching, user profile toggle, Dynamic Text sizing, and per-app lock.
 - **No root required:** Redirects the stock Google TV Home, Input, and Settings screens via a lightweight Accessibility service without touching DRM or bootloader state.
 
 ## Install
